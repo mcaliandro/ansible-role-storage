@@ -1,0 +1,18 @@
+---
+
+- name: "Assert: check required packages for storage configuration"
+  ansible.builtin.assert:
+    that: item in ansible_facts.packages
+    fail_msg: |
+      Error: {{ item }} package is not installed but it is required by storage configuration tasks.
+      Tip: install '{{ item }}' before running this role (for example with the variable 'linux_packages' of the role mcaliandro.linux).
+    quiet: true
+  loop: "{{ __storage_required_packages }}"
+
+- name: "Debug: show info about optional package for storage configuration"
+  ansible.builtin.debug:
+    msg:
+      - "Warning: {{ item }} package is not installed, it is optional but may be required by storage configuration tasks."
+      - "Tip: install '{{ item }}' before running this role (for example with the variable 'linux_packages' of the role mcaliandro.linux)."
+  loop: "{{ __storage_optional_packages }}"
+  when: item not in ansible_facts.packages

@@ -1,0 +1,7 @@
+---
+__storage_required_packages: [e2fsprogs, parted]
+__storage_optional_packages: [btrfs-progs, dosfstools]
+
+__storage_supported_partition_table_types: [gpt, msdos]
+
+__storage_supported_filesystem_types: [none, btrfs, ext2, ext4, vfat]

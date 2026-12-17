@@ -1,0 +1,18 @@
+---
+
+- name: Get info about installed packages
+  ansible.builtin.package_facts:
+    manager: auto
+  when: storage_disks | length > 0
+
+- name: Include assert tasks
+  ansible.builtin.include_tasks: assert.yml
+  when: storage_disks | length > 0
+
+- name: Include tasks to configure disks and partitions
+  ansible.builtin.include_tasks: disks.yml
+  loop: "{{ storage_disks }}"
+  loop_control:
+    label: "{{ disk.device }}"
+    loop_var: disk
+  when: storage_disks | length > 0

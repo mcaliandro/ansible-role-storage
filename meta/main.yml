@@ -1,0 +1,29 @@
+---
+galaxy_info:
+  author: mcaliandro
+  description: "Ansible role for local storage on Linux hosts: partitions, filesystems and fstab mounts."
+  role_name: storage
+
+  license: Apache-2.0
+
+  min_ansible_version: "2.14"
+
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+    - name: Ubuntu
+      versions:
+        - noble
+        - resolute
+
+  galaxy_tags:
+    - storage
+    - disks
+    - partitions
+    - filesystem
+    - fstab
+    - parted
+
+dependencies: []
