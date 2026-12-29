@@ -1,6 +1,4 @@
 ---
-__storage_required_packages: [parted, e2fsprogs, btrfs-progs, dosfstools]
-
 __storage_max_partition_number: { gpt: 128, msdos: 4 }
 
 __storage_lsblk_table_names: { gpt: gpt, msdos: dos }

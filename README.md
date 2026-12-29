@@ -2,7 +2,6 @@ Ansible role for local storage on Linux hosts
 =========
 
 This role manages local storage on Linux hosts: it creates partitions with `parted`, makes filesystems on them and mounts them through `fstab`.
-It installs the tools it needs: `parted`, `e2fsprogs`, `btrfs-progs` and `dosfstools`.
 
 
 Requirements
@@ -17,6 +16,14 @@ On the control node:
   To install them:
   ```shell
   ansible-galaxy collection install -r requirements.yml
+  ```
+
+On the host:
+- `parted`, `e2fsprogs`, `btrfs-progs` and `dosfstools`, always: the role doesn't install them and doesn't check for them, so install them before running it; a missing tool fails the run in the task that needs it.
+
+  To install them:
+  ```shell
+  apt-get install parted e2fsprogs btrfs-progs dosfstools
   ```
 
 
