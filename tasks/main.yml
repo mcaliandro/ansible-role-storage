@@ -8,12 +8,6 @@
       | subelements('partitions', skip_missing=true) | map('combine') | list
       | community.general.remove_keys(target=['partitions']) }}
 
-- name: "Packages: install the required packages"
-  ansible.builtin.package:
-    name: "{{ __storage_required_packages }}"
-    state: present
-  when: storage_disks | length > 0
-
 - name: Include the partition tasks
   ansible.builtin.include_tasks: partitions.yml
   loop: "{{ storage_disks }}"

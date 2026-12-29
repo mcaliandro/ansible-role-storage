@@ -36,7 +36,8 @@
         mode: "0644"
       become: true
 
-    - name: Refresh the package cache
+    - name: Install the packages the role needs
       ansible.builtin.apt:
+        name: [parted, e2fsprogs, btrfs-progs, dosfstools]
         update_cache: true
       become: true
