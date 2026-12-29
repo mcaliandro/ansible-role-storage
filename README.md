@@ -46,7 +46,7 @@ storage_disks:
 ```
 
 Fields of each `storage_disks` entry:
-- `device` (mandatory): the path of the disk, for example `/dev/sdb`;
+- `device` (mandatory): the disk, by its kernel name (for example `/dev/sdb`) or by a `/dev/disk/by-id/…` or `/dev/disk/by-path/…` link to it;
 - `part_table_type` (optional): the type of partition table on the disk, `gpt` or `msdos`;
 - `partitions` (mandatory): the partitions to create on the disk, at least one.
 
@@ -61,7 +61,7 @@ Fields of each `partitions` entry:
 - `mount_opts` (optional): the comma-separated mount options in `fstab`.
 
 Defaults and limits:
-- `device`: `/dev/` followed by `hd`, `sd` or `vd` and one letter, for example `/dev/vdb`;
+- `device`: a whole disk whose kernel name is `sd` or `vd` followed by letters, for example `sdb` or `vdaa`; other devices (NVMe, partitions, `/dev/mapper`, …) are refused;
 - `part_table_type`: default `gpt`;
 - `number`: an integer, unique on its disk, from 1 to 4 with `msdos` (no extended partitions) and from 1 to 128 with `gpt`;
 - `start` and `end`: integers from `0` to `100`, with `start` lower than `end`; defaults `0` and `100`;
@@ -70,6 +70,7 @@ Defaults and limits:
 
 A partition with `fs_type` and no `mount_point` gets a filesystem but isn't mounted.
 A `mount_point` that doesn't exist on the host is created.
+In `fstab`, each filesystem is mounted by its UUID.
 
 A minimal configuration:
 ```yaml
@@ -80,6 +81,8 @@ storage_disks:
         fs_type: ext4
         mount_point: /mnt/data
 ```
+
+**WARNING**: a kernel name such as `/dev/sdb` follows the order in which the disks are detected, and can point to another disk after a reboot or after disks are attached or detached: the role would then partition and format that disk. Give each disk by a `/dev/disk/by-id/…` link, which stays the same.
 
 **WARNING**: the role only adds, it never removes. Removing an entry from `storage_disks` leaves the partition, its data and its `fstab` line on the host. If that partition is later deleted, its disk detached or its filesystem made again, the stale `fstab` line stops the host at boot, in emergency mode. To get rid of a partition, unmount it and remove its `fstab` line first (by hand, or with `ansible.posix.mount` and `state: absent`), then delete it or detach the disk. Changing `mount_point` also leaves the old line in `fstab`: remove it the same way.
 
