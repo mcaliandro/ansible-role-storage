@@ -7,6 +7,8 @@ This role manages local storage on Linux hosts: it creates partitions using `par
 Requirements
 ------------
 
+ansible-core 2.20 or newer (required for Python 3.14 on Ubuntu 26.04).
+
 See `requirements.yml`.
 
 From collection [ansible.posix](https://docs.ansible.com/projects/ansible/latest/collections/ansible/posix/index.html), version 2.2.2:
