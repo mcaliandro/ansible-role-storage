@@ -6,6 +6,7 @@
 
   # Valid entries for the failure cases. "changed" differs from converge only in mount_opts.
   vars:
+    sdb_by_id: "{{ sdb_links.stdout_lines | sort | first }}"
     sdb_p1: &sdb_p1 { number: 1, start: 0, end: 50, fs_type: ext4, label: data, mount_point: /mnt/data }
     sdc_p1: &sdc_p1 { number: 1, start: 0, end: 50, fs_type: vfat, label: share, mount_point: /mnt/share }
     sdb_changed: &sdb_changed
@@ -17,9 +18,16 @@
       partitions: [{ <<: *sdc_p1, mount_opts: "defaults,noatime" }]
 
   tasks:
+    - name: Find a by-id link to /dev/sdb
+      ansible.builtin.command:
+        argv: [find, /dev/disk/by-id, -lname, "*/sdb"]
+      changed_when: false
+      failed_when: sdb_links.stdout_lines | length == 0
+      register: sdb_links
+
     - name: Read block devices
       ansible.builtin.command: >-
-        lsblk --json --output NAME,PTTYPE,FSTYPE,LABEL,MOUNTPOINT /dev/sdb /dev/sdc
+        lsblk --json --output NAME,PTTYPE,FSTYPE,LABEL,MOUNTPOINT,UUID /dev/sdb /dev/sdc
       changed_when: false
       register: lsblk_cmd
 
@@ -45,14 +53,14 @@
         that:
           - sdb.children[0].fstype == "ext4"
           - sdb.children[0].mountpoint == "/mnt/data"
-          - fstab_text is search('^/dev/sdb1\\s+/mnt/data\\s+ext4\\s', multiline=True)
+          - fstab_text is search('^UUID=' ~ sdb.children[0].uuid ~ '\\s+/mnt/data\\s+ext4\\s', multiline=True)
 
     - name: /dev/sdb2 is btrfs, mounted on /mnt/logs and in fstab
       ansible.builtin.assert:
         that:
           - sdb.children[1].fstype == "btrfs"
           - sdb.children[1].mountpoint == "/mnt/logs"
-          - fstab_text is search('^/dev/sdb2\\s+/mnt/logs\\s+btrfs\\s', multiline=True)
+          - fstab_text is search('^UUID=' ~ sdb.children[1].uuid ~ '\\s+/mnt/logs\\s+btrfs\\s', multiline=True)
 
     - name: /dev/sdc has an msdos table with two partitions
       ansible.builtin.assert:
@@ -65,14 +73,14 @@
         that:
           - sdc.children[0].fstype == "vfat"
           - sdc.children[0].mountpoint == "/mnt/share"
-          - fstab_text is search('^/dev/sdc1\\s+/mnt/share\\s+vfat\\s', multiline=True)
+          - fstab_text is search('^UUID=' ~ sdc.children[0].uuid ~ '\\s+/mnt/share\\s+vfat\\s', multiline=True)
 
     - name: /dev/sdc2 is a raw partition (no filesystem, not mounted, not in fstab)
       ansible.builtin.assert:
         that:
           - sdc.children[1].fstype is none
           - sdc.children[1].mountpoint is none
-          - fstab_text is not search('^/dev/sdc2\\s', multiline=True)
+          - fstab_text is not search('^/dev/sd[bc][0-9]', multiline=True)
 
     # Each wrong input comes last, after a valid change on the other disk.
     # Each disk keeps its real table type: a wrong one would wipe it if a check failed to stop the run.
@@ -98,7 +106,13 @@
         - disks: [*sdc_changed, { device: /dev/sdb, partitions: [*sdb_p1, { number: 3, fs_type: none }] }]
           error: "value of fs_type must be one of: btrfs, ext2, ext4, vfat, got: none"
         - disks: [*sdc_changed, { device: /dev/sdb, partitions: [*sdb_p1] }, { device: /dev/sdb, partitions: [{ number: 3 }] }]
-          error: "the device '/dev/sdb' is listed more than once"
+          error: "'/dev/sdb' is listed more than once in 'storage_disks'"
+        - disks: [*sdc_changed, { device: /dev/sdb, partitions: [*sdb_p1] }, { device: "{{ sdb_by_id }}", partitions: [{ number: 3 }] }]
+          error: "'/dev/sdb' is listed more than once in 'storage_disks'"
+        - disks: [*sdc_changed, { device: /dev/sdb1, partitions: [{ number: 3 }] }]
+          error: "'/dev/sdb1' must be a whole disk named sd* or vd*"
+        - disks: [*sdc_changed, { device: /dev/sdz, partitions: [{ number: 3 }] }]
+          error: "'/dev/sdz' must be a whole disk named sd* or vd*"
         - disks: [*sdc_changed, { device: /dev/sdb, partitions: [*sdb_p1, { number: 3, fs_type: ext4, mount_point: /mnt/share }] }]
           error: "the mount point '/mnt/share' is used by more than one partition"
         - disks: [*sdc_changed, { device: /dev/sdb, partitions: [*sdb_p1, { number: one }] }]
@@ -111,7 +125,7 @@
 
     - name: Read block devices after the refused input
       ansible.builtin.command: >-
-        lsblk --json --output NAME,PTTYPE,FSTYPE,LABEL,MOUNTPOINT /dev/sdb /dev/sdc
+        lsblk --json --output NAME,PTTYPE,FSTYPE,LABEL,MOUNTPOINT,UUID /dev/sdb /dev/sdc
       changed_when: false
       register: lsblk_after
 

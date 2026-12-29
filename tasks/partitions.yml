@@ -1,8 +1,14 @@
 ---
 
+- name: "Partitions: find the kernel name of the disk"
+  ansible.builtin.command:
+    argv: [lsblk, --nodeps, --noheadings, --paths, --output, KNAME, "{{ disk.device }}"]
+  changed_when: false
+  register: __storage_disk_path
+
 - name: "Partitions: create the partitions"
   community.general.parted:
-    device: "{{ __storage_device }}"
+    device: "{{ __storage_disk_path.stdout }}"
     label: "{{ __storage_part_table_type }}"
     number: "{{ part.number }}"
     part_start: "{{ part.start | default(0) }}%"
@@ -10,30 +16,39 @@
     state: present
   loop: "{{ disk.partitions }}"
   loop_control:
-    label: "{{ __storage_device }}{{ part.number }}"
+    label: "{{ __storage_disk_path.stdout }}{{ part.number }}"
     loop_var: part
 
 - name: "Partitions: make the filesystems"
   community.general.filesystem:
-    dev: "{{ __storage_device }}{{ part.number }}"
+    dev: "{{ __storage_disk_path.stdout }}{{ part.number }}"
     fstype: "{{ part.fs_type }}"
     opts: "{{ part.fs_opts | default(omit) }}"
     label: "{{ part.label | default(omit) }}"
   loop: "{{ disk.partitions }}"
   loop_control:
-    label: "{{ __storage_device }}{{ part.number }}"
+    label: "{{ __storage_disk_path.stdout }}{{ part.number }}"
     loop_var: part
   when: part.fs_type is defined
 
+- name: "Partitions: read the filesystem UUIDs"
+  ansible.builtin.command:
+    argv: [blkid, -p, -s, UUID, -o, value, "{{ __storage_disk_path.stdout }}{{ part.number }}"]
+  loop: "{{ disk.partitions | selectattr('mount_point', 'defined') }}"
+  loop_control:
+    label: "{{ __storage_disk_path.stdout }}{{ part.number }}"
+    loop_var: part
+  changed_when: false
+  register: __storage_uuids
+
 - name: "Partitions: mount using fstab"
   ansible.posix.mount:
-    path: "{{ part.mount_point }}"
-    src: "{{ __storage_device }}{{ part.number }}"
-    fstype: "{{ part.fs_type }}"
-    opts: "{{ part.mount_opts | default('defaults') }}"
+    path: "{{ uuid.part.mount_point }}"
+    src: "UUID={{ uuid.stdout }}"
+    fstype: "{{ uuid.part.fs_type }}"
+    opts: "{{ uuid.part.mount_opts | default('defaults') }}"
     state: mounted
-  loop: "{{ disk.partitions }}"
+  loop: "{{ __storage_uuids.results }}"
   loop_control:
-    label: "{{ __storage_device }}{{ part.number }}"
-    loop_var: part
-  when: part.mount_point is defined
+    label: "{{ uuid.part.mount_point }}"
+    loop_var: uuid

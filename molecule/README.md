@@ -25,7 +25,7 @@ Test machines, one per supported release (Debian 12, Debian 13, Ubuntu 24.04, Ub
 - Python 3 (any cloud image has it);
 - **cloud-init** installed: `prepare.yml` waits for `cloud-init status --wait` before testing;
 - network access to the distribution's package mirror (`prepare.yml` refreshes the package cache, and the role installs `parted`, `e2fsprogs`, `btrfs-progs`, `dosfstools`);
-- **two extra empty disks, 1 GiB each**, seen by the guest as `/dev/sdb` and `/dev/sdc` (root disk on `/dev/sda`).
+- **two extra empty disks, 1 GiB each**, seen by the guest as `/dev/sdb` and `/dev/sdc` (root disk on `/dev/sda`); `/dev/sdb` needs a link in `/dev/disk/by-id/`, which `converge.yml` looks up and uses.
 
 
 ## Scenarios

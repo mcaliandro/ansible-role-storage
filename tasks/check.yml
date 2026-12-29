@@ -1,23 +1,5 @@
 ---
 
-- name: "Disks: check the device path"
-  ansible.builtin.assert:
-    that: disk.device is regex('^/dev/[hsv]d[a-z]$')
-    fail_msg: "Error: the device '{{ disk.device }}' must be '/dev/' followed by 'hd', 'sd' or 'vd' and one letter, for example '/dev/sdb'."
-  loop: "{{ storage_disks }}"
-  loop_control:
-    label: "{{ disk.device }}"
-    loop_var: disk
-
-- name: "Disks: check that each device is listed once"
-  ansible.builtin.assert:
-    that: storage_disks | selectattr('device', 'eq', disk.device) | length == 1
-    fail_msg: "Error: the device '{{ disk.device }}' is listed more than once in 'storage_disks'."
-  loop: "{{ storage_disks }}"
-  loop_control:
-    label: "{{ disk.device }}"
-    loop_var: disk
-
 - name: "Disks: check that each disk has a list of partitions"
   ansible.builtin.assert:
     that:
@@ -31,23 +13,34 @@
     label: "{{ disk.device }}"
     loop_var: disk
 
-- name: "Disks: read the devices"
-  ansible.builtin.stat:
-    path: "{{ disk.device }}"
+- name: "Disks: read each disk"
+  ansible.builtin.command:
+    argv: [lsblk, --nodeps, --noheadings, --output, "KNAME,TYPE", "{{ disk.device }}"]
   loop: "{{ storage_disks }}"
   loop_control:
     label: "{{ disk.device }}"
     loop_var: disk
-  register: __storage_device_stat
+  changed_when: false
+  failed_when: false
+  register: __storage_disk_info
 
-- name: "Disks: check that each device is attached to the host"
+- name: "Disks: check that each device is a supported disk"
   ansible.builtin.assert:
-    that: device_stat.stat.exists
-    fail_msg: "Error: the device '{{ device_stat.disk.device }}' is not attached to the host."
-  loop: "{{ __storage_device_stat.results }}"
+    that: info.stdout is regex('^(sd|vd)[a-z]+ +disk$')
+    fail_msg: "Error: '{{ info.disk.device }}' must be a whole disk named sd* or vd*, given directly or as a /dev/disk/by-id or /dev/disk/by-path link."
+  loop: "{{ __storage_disk_info.results }}"
   loop_control:
-    label: "{{ device_stat.disk.device }}"
-    loop_var: device_stat
+    label: "{{ info.disk.device }}"
+    loop_var: info
+
+- name: "Disks: check that each disk is listed once"
+  ansible.builtin.assert:
+    that: __storage_disk_info.results | map(attribute='stdout') | select('eq', info.stdout) | length == 1
+    fail_msg: "Error: '{{ info.disk.device }}' is listed more than once in 'storage_disks', maybe under another name."
+  loop: "{{ __storage_disk_info.results }}"
+  loop_control:
+    label: "{{ info.disk.device }}"
+    loop_var: info
 
 - name: "Partitions: check that each number is used once per disk"
   ansible.builtin.assert:

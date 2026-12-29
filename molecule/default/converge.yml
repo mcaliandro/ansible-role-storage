@@ -4,10 +4,18 @@
   become: true
   gather_facts: true
 
-  # Assumes the extra disks are /dev/sdb and /dev/sdc.
+  # Assumes the extra disks are /dev/sdb and /dev/sdc; the first is given by its by-id link.
+  pre_tasks:
+    - name: Find a by-id link to /dev/sdb
+      ansible.builtin.command:
+        argv: [find, /dev/disk/by-id, -lname, "*/sdb"]
+      changed_when: false
+      failed_when: sdb_links.stdout_lines | length == 0
+      register: sdb_links
+
   vars:
     storage_disks:
-      - device: /dev/sdb
+      - device: "{{ sdb_links.stdout_lines | sort | first }}"
         part_table_type: gpt
         partitions:
           - number: 1
