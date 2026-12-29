@@ -6,10 +6,12 @@
     state: present
   when: storage_disks | length > 0
 
-- name: Include tasks to configure disks and partitions
+- name: Include the disk tasks
   ansible.builtin.include_tasks: disks.yml
   loop: "{{ storage_disks }}"
   loop_control:
     label: "{{ disk.device }}"
     loop_var: disk
+  vars:
+    __storage_part_table_type: "{{ disk.part_table_type | default('gpt') }}"
   when: storage_disks | length > 0

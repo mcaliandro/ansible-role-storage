@@ -1,9 +1,5 @@
 ---
 
-- name: "Disks: initialize variable '__storage_part_table_type' using default value"
-  ansible.builtin.set_fact:
-    __storage_part_table_type: "{{ disk.part_table_type | default('gpt') }}"
-
 - name: "Disks: assert mandatory field 'device'"
   ansible.builtin.assert:
     that:
@@ -53,7 +49,7 @@
       Error: {{ disk.device }} is not attached to the host. Partitions cannot be configured.
     quiet: true
 
-- name: "Disks: include partitions tasks"
+- name: Include the partition tasks
   ansible.builtin.include_tasks: partitions.yml
   loop: "{{ disk.partitions }}"
   loop_control:
