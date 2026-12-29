@@ -84,6 +84,8 @@ storage_disks:
 
 **WARNING**: a kernel name such as `/dev/sdb` follows the order in which the disks are detected, and can point to another disk after a reboot or after disks are attached or detached: the role would then partition and format that disk. Give each disk by a `/dev/disk/by-id/…` link, which stays the same.
 
+**WARNING**: the role only partitions a disk that is empty or already has the requested `part_table_type`. It refuses a disk with another partition table or with a filesystem on the whole disk, because partitioning it would erase it. To reuse such a disk, wipe it by hand first (`wipefs -a <disk>`).
+
 **WARNING**: the role only adds, it never removes. Removing an entry from `storage_disks` leaves the partition, its data and its `fstab` line on the host. If that partition is later deleted, its disk detached or its filesystem made again, the stale `fstab` line stops the host at boot, in emergency mode. To get rid of a partition, unmount it and remove its `fstab` line first (by hand, or with `ansible.posix.mount` and `state: absent`), then delete it or detach the disk. Changing `mount_point` also leaves the old line in `fstab`: remove it the same way.
 
 **NOTE**: `mount_opts` defaults to `defaults`. For a disk that can be detached, `defaults,nofail` avoids the stop at boot when the disk is missing, but then a missing disk goes unnoticed, and services write into the empty mount point on the root filesystem.

@@ -15,7 +15,7 @@
 
 - name: "Disks: read each disk"
   ansible.builtin.command:
-    argv: [lsblk, --nodeps, --noheadings, --output, "KNAME,TYPE", "{{ disk.device }}"]
+    argv: [lsblk, --nodeps, --json, --output, "KNAME,TYPE,PTTYPE,FSTYPE", "{{ disk.device }}"]
   loop: "{{ storage_disks }}"
   loop_control:
     label: "{{ disk.device }}"
@@ -26,8 +26,13 @@
 
 - name: "Disks: check that each device is a supported disk"
   ansible.builtin.assert:
-    that: info.stdout is regex('^(sd|vd)[a-z]+ +disk$')
+    that:
+      - info.rc == 0
+      - __storage_found.kname is regex('^(sd|vd)[a-z]+$')
+      - __storage_found.type == 'disk'
     fail_msg: "Error: '{{ info.disk.device }}' must be a whole disk named sd* or vd*, given directly or as a /dev/disk/by-id or /dev/disk/by-path link."
+  vars:
+    __storage_found: "{{ (info.stdout | from_json).blockdevices[0] }}"
   loop: "{{ __storage_disk_info.results }}"
   loop_control:
     label: "{{ info.disk.device }}"
@@ -37,6 +42,33 @@
   ansible.builtin.assert:
     that: __storage_disk_info.results | map(attribute='stdout') | select('eq', info.stdout) | length == 1
     fail_msg: "Error: '{{ info.disk.device }}' is listed more than once in 'storage_disks', maybe under another name."
+  loop: "{{ __storage_disk_info.results }}"
+  loop_control:
+    label: "{{ info.disk.device }}"
+    loop_var: info
+
+- name: "Disks: check that each disk is empty or has the requested partition table"
+  ansible.builtin.assert:
+    that: __storage_found.pttype in [none, __storage_lsblk_table_names[__storage_requested]]
+    fail_msg: >-
+      Error: '{{ info.disk.device }}' has a '{{ __storage_found.pttype }}' partition table, but '{{ __storage_requested }}'
+      was requested. The role never re-partitions a disk: to reuse it, wipe it by hand first (wipefs -a {{ info.disk.device }}).
+  vars:
+    __storage_found: "{{ (info.stdout | from_json).blockdevices[0] }}"
+    __storage_requested: "{{ info.disk.part_table_type | default('gpt') }}"
+  loop: "{{ __storage_disk_info.results }}"
+  loop_control:
+    label: "{{ info.disk.device }}"
+    loop_var: info
+
+- name: "Disks: check that no disk holds a filesystem on the whole device"
+  ansible.builtin.assert:
+    that: __storage_found.fstype is none
+    fail_msg: >-
+      Error: '{{ info.disk.device }}' holds a '{{ __storage_found.fstype }}' filesystem on the whole disk.
+      The role never re-partitions a disk: to reuse it, wipe it by hand first (wipefs -a {{ info.disk.device }}).
+  vars:
+    __storage_found: "{{ (info.stdout | from_json).blockdevices[0] }}"
   loop: "{{ __storage_disk_info.results }}"
   loop_control:
     label: "{{ info.disk.device }}"
