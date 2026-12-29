@@ -4,6 +4,6 @@
 # Example:
 #   - device: /dev/sdb
 #     partitions:
-#       - { number: 1, end: 50%, fs_type: ext4, mount_point: /mnt/data }
-#       - { number: 2, start: 50% }
+#       - { number: 1, end: 50, fs_type: ext4, mount_point: /mnt/data }
+#       - { number: 2, start: 50 }
 storage_disks: []

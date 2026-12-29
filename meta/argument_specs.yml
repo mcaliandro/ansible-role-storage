@@ -1,0 +1,29 @@
+---
+argument_specs:
+  main:
+    short_description: Manage local storage on Linux hosts.
+    options:
+      storage_disks:
+        description: Disks to partition, with the filesystems to make and mount on each partition.
+        type: list
+        elements: dict
+        default: []
+        options:
+          device: { type: str, required: true }
+          part_table_type: { type: str, choices: [gpt, msdos], default: gpt }
+          partitions:
+            type: list
+            elements: dict
+            required: true
+            required_by:
+              label: fs_type
+              mount_point: fs_type
+            options:
+              number: { type: int, required: true }
+              start: { type: int, default: 0 }
+              end: { type: int, default: 100 }
+              fs_type: { type: str, choices: [btrfs, ext2, ext4, vfat] }
+              fs_opts: { type: str }
+              label: { type: str }
+              mount_point: { type: str }
+              mount_opts: { type: str, default: defaults }

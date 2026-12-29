@@ -11,15 +11,15 @@
         part_table_type: gpt
         partitions:
           - number: 1
-            start: 0%
-            end: 50%
+            start: 0
+            end: 50
             fs_type: ext4
             label: data
             mount_point: /mnt/data
 
           - number: 2
-            start: 50%
-            end: 100%
+            start: 50
+            end: 100
             fs_type: btrfs
             label: logs
             mount_point: /mnt/logs
@@ -28,15 +28,15 @@
         part_table_type: msdos
         partitions:
           - number: 1
-            start: 0%
-            end: 50%
+            start: 0
+            end: 50
             fs_type: vfat
             label: share
             mount_point: /mnt/share
 
           - number: 2
-            start: 50%
-            end: 100%
+            start: 50
+            end: 100
 
   roles:
     - role: mcaliandro.storage
