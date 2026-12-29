@@ -138,8 +138,12 @@
 
 - name: "Partitions: check the label"
   ansible.builtin.assert:
-    that: part.label is regex('^[a-zA-Z0-9-]+$')
-    fail_msg: "Error: the label of partition {{ part.number }} on {{ part.device }} may contain only letters, digits and '-'."
+    that:
+      - part.label is regex('^[a-zA-Z0-9-]+$')
+      - part.label | length <= __storage_max_label_length[part.fs_type]
+    fail_msg: >-
+      Error: the label of partition {{ part.number }} on {{ part.device }} may contain only letters, digits and '-',
+      with at most {{ __storage_max_label_length[part.fs_type] }} characters for {{ part.fs_type }}.
   loop: "{{ __storage_partitions }}"
   loop_control:
     label: "{{ part.device }}{{ part.number }}"

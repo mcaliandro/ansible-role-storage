@@ -4,3 +4,7 @@ __storage_max_partition_number: { gpt: 128, msdos: 4 }
 __storage_lsblk_table_names: { gpt: gpt, msdos: dos }
 
 __storage_partition_defaults: { start: 0, end: 100 }
+
+__storage_label_options: { btrfs: -L, ext2: -L, ext4: -L, vfat: -n }
+
+__storage_max_label_length: { btrfs: 255, ext2: 16, ext4: 16, vfat: 11 }
