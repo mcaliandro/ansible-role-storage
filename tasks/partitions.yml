@@ -23,8 +23,9 @@
   community.general.filesystem:
     dev: "{{ __storage_disk_path.stdout }}{{ part.number }}"
     fstype: "{{ part.fs_type }}"
-    opts: "{{ part.fs_opts | default(omit) }}"
-    label: "{{ part.label | default(omit) }}"
+    opts: "{{ (__storage_label_opts ~ ' ' ~ part.fs_opts | default('')) | trim }}"
+  vars:
+    __storage_label_opts: "{{ (__storage_label_options[part.fs_type] ~ ' ' ~ part.label) if part.label is defined else '' }}"
   loop: "{{ disk.partitions }}"
   loop_control:
     label: "{{ __storage_disk_path.stdout }}{{ part.number }}"

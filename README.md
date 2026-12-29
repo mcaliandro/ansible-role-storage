@@ -72,7 +72,7 @@ Defaults and limits:
 - `part_table_type`: default `gpt`;
 - `number`: an integer, unique on its disk, from 1 to 4 with `msdos` (no extended partitions) and from 1 to 128 with `gpt`;
 - `start` and `end`: integers from `0` to `100`, with `start` lower than `end`, and no overlap with the other partitions of the disk; defaults `0` and `100`;
-- `label`: letters, digits and `-`;
+- `label`: letters, digits and `-`, at most 16 characters for `ext2`/`ext4`, 255 for `btrfs` and 11 for `vfat`; a label option in `fs_opts` takes precedence;
 - `mount_opts`: default `defaults`.
 
 A partition with `fs_type` and no `mount_point` gets a filesystem but isn't mounted.

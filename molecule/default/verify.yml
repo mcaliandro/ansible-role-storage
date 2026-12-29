@@ -82,6 +82,13 @@
           - sdc.children[1].mountpoint is none
           - fstab_text is not search('^/dev/sd[bc][0-9]', multiline=True)
 
+    - name: Filesystem labels match the partition labels (README)
+      ansible.builtin.assert:
+        that:
+          - sdb.children[0].label == "data"
+          - sdb.children[1].label == "logs"
+          - sdc.children[0].label == "share"
+
     # Each wrong input comes last, after a valid change on the other disk.
     # Each disk keeps its real table type, except in the case that tests that check:
     # a wrong one would wipe the disk if a check failed to stop the run.
@@ -132,6 +139,8 @@
                 - { number: 2, start: 33, end: 66, fs_type: btrfs, label: logs, mount_point: /mnt/logs }
                 - { number: 3, start: 66, end: 100, fs_type: ext4, label: backups, mount_point: /mnt/backups }
           error: "new partition 3 on /dev/sdb (66% to 100%) overlaps partition 2 already on the disk"
+        - disks: [*sdb_changed, { device: /dev/sdc, part_table_type: msdos, partitions: [{ <<: *sdc_p1, label: sharesharesh }] }]
+          error: "with at most 11 characters for vfat"
       loop_control:
         loop_var: refused
         label: "{{ refused.error }}"
@@ -152,11 +161,3 @@
         that:
           - lsblk_after.stdout == lsblk_cmd.stdout
           - fstab_after.content == fstab.content
-
-    # Known failure until labels are set through mkfs options: keep it last.
-    - name: Filesystem labels match the partition labels (README)
-      ansible.builtin.assert:
-        that:
-          - sdb.children[0].label == "data"
-          - sdb.children[1].label == "logs"
-          - sdc.children[0].label | lower == "share" # vfat labels may be uppercase
