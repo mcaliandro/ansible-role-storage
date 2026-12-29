@@ -10,35 +10,33 @@
       - device: /dev/sdb
         part_table_type: gpt
         partitions:
-          - name: data
-            number: 1
+          - number: 1
             start: 0%
             end: 50%
             fs_type: ext4
+            label: data
             mount_point: /mnt/data
 
-          - name: logs
-            number: 2
+          - number: 2
             start: 50%
             end: 100%
             fs_type: btrfs
+            label: logs
             mount_point: /mnt/logs
 
       - device: /dev/sdc
         part_table_type: msdos
         partitions:
-          - name: share
-            number: 1
+          - number: 1
             start: 0%
             end: 50%
             fs_type: vfat
+            label: share
             mount_point: /mnt/share
 
-          - name: raw
-            number: 2
+          - number: 2
             start: 50%
             end: 100%
-            fs_type: none
 
   roles:
     - role: mcaliandro.storage

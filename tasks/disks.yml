@@ -32,6 +32,15 @@
       Error: 'partitions' list is empty or not defined but it is required.
     quiet: true
 
+- name: "Disks: assert unique partition numbers"
+  ansible.builtin.assert:
+    that: __storage_numbers | unique | length == __storage_numbers | length
+    fail_msg: |
+      Error: partition numbers on {{ disk.device }} must be unique.
+    quiet: true
+  vars:
+    __storage_numbers: "{{ disk.partitions | selectattr('number', 'defined') | map(attribute='number') | list }}"
+
 - name: "Disks: retrieve device status"
   ansible.builtin.stat:
     path: "{{ disk.device }}"
@@ -48,8 +57,10 @@
   ansible.builtin.include_tasks: partitions.yml
   loop: "{{ disk.partitions }}"
   loop_control:
-    label: "{{ part.name }}"
+    label: "{{ part.number | default('') }}"
     loop_var: part
   vars:
     __storage_device: "{{ disk.device }}"
+    __storage_part_start: "{{ part.start | default('0%') }}"
+    __storage_part_end: "{{ part.end | default('100%') }}"
   when: __storage_device_stat.stat.exists

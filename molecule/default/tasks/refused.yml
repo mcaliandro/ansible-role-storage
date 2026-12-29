@@ -1,0 +1,18 @@
+---
+- name: Check that wrong input is refused
+  block:
+    - name: Apply the role with wrong input
+      ansible.builtin.include_role:
+        name: mcaliandro.storage
+      vars:
+        storage_disks: "{{ refused.disks }}"
+
+    - name: Fail when the role accepts the input
+      ansible.builtin.fail:
+        msg: The role accepted wrong input
+  rescue:
+    - name: The mistake is explained in the error
+      ansible.builtin.assert:
+        that: refused.error in messages | join(' ')
+      vars:
+        messages: "{{ ansible_failed_result.results | default([ansible_failed_result]) | map(attribute='msg', default='') }}"

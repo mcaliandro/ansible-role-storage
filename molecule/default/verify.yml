@@ -62,8 +62,51 @@
           - sdc.children[1].mountpoint is none
           - fstab_text is not search('^/dev/sdc2\\s', multiline=True)
 
+    # /dev/sdc entries must say msdos: a gpt entry on it would wipe the disk if a check failed to stop the run.
+    - name: Check that wrong input is refused
+      ansible.builtin.include_tasks: tasks/refused.yml
+      loop:
+        - disks: [{ device: /dev/sdc, part_table_type: msdos, partitions: [{ number: 5 }] }]
+          error: "is not an integer between 1 and 4 (partition table 'msdos')"
+        - disks: [{ device: /dev/sdb, partitions: [{ number: 129 }] }]
+          error: "is not an integer between 1 and 128 (partition table 'gpt')"
+        - disks: [{ device: /dev/sdb, partitions: [{ number: 0 }] }]
+          error: "is not an integer between 1 and 128 (partition table 'gpt')"
+        - disks: [{ device: /dev/sdb, partitions: [{ number: 3 }, { number: 3 }] }]
+          error: "partition numbers on /dev/sdb must be unique"
+        - disks: [{ device: /dev/sdb, partitions: [{ number: 3, start: 1GiB }] }]
+          error: "'start' and 'end' of partition 3 must be percentages of the disk"
+        - disks: [{ device: /dev/sdb, partitions: [{ number: 3, start: 60%, end: 40% }] }]
+          error: "with 'start' lower than 'end'"
+        - disks: [{ device: /dev/sdb, partitions: [{ number: 3, mount_point: /mnt/molecule }] }]
+          error: "'label' and 'mount_point' need 'fs_type': partition 3 has no filesystem"
+        - disks: [{ device: /dev/sdb, partitions: [{ number: 3, label: molecule }] }]
+          error: "'label' and 'mount_point' need 'fs_type': partition 3 has no filesystem"
+        - disks: [{ device: /dev/sdb, partitions: [{ number: 3, fs_type: none }] }]
+          error: "'fs_type' of partition 3 is not a supported filesystem type"
+      loop_control:
+        loop_var: refused
+        label: "{{ refused.error }}"
+
+    - name: Read block devices after the refused input
+      ansible.builtin.command: >-
+        lsblk --json --output NAME,PTTYPE,FSTYPE,LABEL,MOUNTPOINT /dev/sdb /dev/sdc
+      changed_when: false
+      register: lsblk_after
+
+    - name: Read fstab after the refused input
+      ansible.builtin.slurp:
+        src: /etc/fstab
+      register: fstab_after
+
+    - name: Refused input changes nothing
+      ansible.builtin.assert:
+        that:
+          - lsblk_after.stdout == lsblk_cmd.stdout
+          - fstab_after.content == fstab.content
+
     # Known failure until labels are set through mkfs options: keep it last.
-    - name: Filesystem labels match the partition names (README)
+    - name: Filesystem labels match the partition labels (README)
       ansible.builtin.assert:
         that:
           - sdb.children[0].label == "data"

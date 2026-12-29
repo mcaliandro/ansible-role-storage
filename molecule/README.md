@@ -32,7 +32,7 @@ Test machines, one per supported release (Debian 12, Debian 13, Ubuntu 24.04, Ub
 
 | Scenario | Tests | Extra hardware |
 |---|---|---|
-| `default` | disks, partitions (GPT and msdos), filesystems (ext4, btrfs, vfat, none), fstab mounts (`storage_disks`) | two empty disks, 1 GiB each (`/dev/sdb`, `/dev/sdc`) |
+| `default` | disks, partitions (GPT and msdos), filesystems (ext4, btrfs, vfat) and a partition without one, fstab mounts, refused input (`storage_disks`) | two empty disks, 1 GiB each (`/dev/sdb`, `/dev/sdc`) |
 
 It runs on all four supported releases.
 
