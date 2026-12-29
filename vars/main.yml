@@ -1,10 +1,4 @@
 ---
 __storage_required_packages: [parted, e2fsprogs, btrfs-progs, dosfstools]
 
-__storage_supported_partition_table_types: [gpt, msdos]
-
-__storage_max_partition_number:
-  gpt: 128
-  msdos: 4
-
-__storage_supported_filesystem_types: [btrfs, ext2, ext4, vfat]
+__storage_max_partition_number: { gpt: 128, msdos: 4 }

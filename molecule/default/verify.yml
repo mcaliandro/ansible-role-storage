@@ -4,6 +4,18 @@
   become: true
   gather_facts: false
 
+  # Valid entries for the failure cases. "changed" differs from converge only in mount_opts.
+  vars:
+    sdb_p1: &sdb_p1 { number: 1, start: 0, end: 50, fs_type: ext4, label: data, mount_point: /mnt/data }
+    sdc_p1: &sdc_p1 { number: 1, start: 0, end: 50, fs_type: vfat, label: share, mount_point: /mnt/share }
+    sdb_changed: &sdb_changed
+      device: /dev/sdb
+      partitions: [{ <<: *sdb_p1, mount_opts: "defaults,noatime" }]
+    sdc_changed: &sdc_changed
+      device: /dev/sdc
+      part_table_type: msdos
+      partitions: [{ <<: *sdc_p1, mount_opts: "defaults,noatime" }]
+
   tasks:
     - name: Read block devices
       ansible.builtin.command: >-
@@ -62,28 +74,37 @@
           - sdc.children[1].mountpoint is none
           - fstab_text is not search('^/dev/sdc2\\s', multiline=True)
 
-    # /dev/sdc entries must say msdos: a gpt entry on it would wipe the disk if a check failed to stop the run.
+    # Each wrong input comes last, after a valid change on the other disk.
+    # Each disk keeps its real table type: a wrong one would wipe it if a check failed to stop the run.
     - name: Check that wrong input is refused
       ansible.builtin.include_tasks: tasks/refused.yml
       loop:
-        - disks: [{ device: /dev/sdc, part_table_type: msdos, partitions: [{ number: 5 }] }]
-          error: "is not an integer between 1 and 4 (partition table 'msdos')"
-        - disks: [{ device: /dev/sdb, partitions: [{ number: 129 }] }]
-          error: "is not an integer between 1 and 128 (partition table 'gpt')"
-        - disks: [{ device: /dev/sdb, partitions: [{ number: 0 }] }]
-          error: "is not an integer between 1 and 128 (partition table 'gpt')"
-        - disks: [{ device: /dev/sdb, partitions: [{ number: 3 }, { number: 3 }] }]
+        - disks: [*sdb_changed, { device: /dev/sdc, part_table_type: msdos, partitions: [*sdc_p1, { number: 5 }] }]
+          error: "must be an integer between 1 and 4 (partition table 'msdos')"
+        - disks: [*sdc_changed, { device: /dev/sdb, partitions: [*sdb_p1, { number: 129 }] }]
+          error: "must be an integer between 1 and 128 (partition table 'gpt')"
+        - disks: [*sdc_changed, { device: /dev/sdb, partitions: [*sdb_p1, { number: 0 }] }]
+          error: "must be an integer between 1 and 128 (partition table 'gpt')"
+        - disks: [*sdc_changed, { device: /dev/sdb, partitions: [*sdb_p1, { number: 3 }, { number: 3 }] }]
           error: "partition numbers on /dev/sdb must be unique"
-        - disks: [{ device: /dev/sdb, partitions: [{ number: 3, start: 1GiB }] }]
-          error: "'start' and 'end' of partition 3 must be percentages of the disk"
-        - disks: [{ device: /dev/sdb, partitions: [{ number: 3, start: 60%, end: 40% }] }]
-          error: "with 'start' lower than 'end'"
-        - disks: [{ device: /dev/sdb, partitions: [{ number: 3, mount_point: /mnt/molecule }] }]
-          error: "'label' and 'mount_point' need 'fs_type': partition 3 has no filesystem"
-        - disks: [{ device: /dev/sdb, partitions: [{ number: 3, label: molecule }] }]
-          error: "'label' and 'mount_point' need 'fs_type': partition 3 has no filesystem"
-        - disks: [{ device: /dev/sdb, partitions: [{ number: 3, fs_type: none }] }]
-          error: "'fs_type' of partition 3 is not a supported filesystem type"
+        - disks: [*sdc_changed, { device: /dev/sdb, partitions: [*sdb_p1, { number: 3, start: 1GiB }] }]
+          error: "argument 'start' is of type str"
+        - disks: [*sdc_changed, { device: /dev/sdb, partitions: [*sdb_p1, { number: 3, start: 60, end: 40 }] }]
+          error: "'start' and 'end' of partition 3 on /dev/sdb must be integers"
+        - disks: [*sdc_changed, { device: /dev/sdb, partitions: [*sdb_p1, { number: 3, mount_point: /mnt/molecule }] }]
+          error: "missing parameter(s) required by 'mount_point': fs_type"
+        - disks: [*sdc_changed, { device: /dev/sdb, partitions: [*sdb_p1, { number: 3, label: molecule }] }]
+          error: "missing parameter(s) required by 'label': fs_type"
+        - disks: [*sdc_changed, { device: /dev/sdb, partitions: [*sdb_p1, { number: 3, fs_type: none }] }]
+          error: "value of fs_type must be one of: btrfs, ext2, ext4, vfat, got: none"
+        - disks: [*sdc_changed, { device: /dev/sdb, partitions: [*sdb_p1] }, { device: /dev/sdb, partitions: [{ number: 3 }] }]
+          error: "the device '/dev/sdb' is listed more than once"
+        - disks: [*sdc_changed, { device: /dev/sdb, partitions: [*sdb_p1, { number: 3, fs_type: ext4, mount_point: /mnt/share }] }]
+          error: "the mount point '/mnt/share' is used by more than one partition"
+        - disks: [*sdc_changed, { device: /dev/sdb, partitions: [*sdb_p1, { number: one }] }]
+          error: "argument 'number' is of type str"
+        - disks: [*sdc_changed, { device: /dev/sdb }]
+          error: "missing required arguments: partitions found in storage_disks"
       loop_control:
         loop_var: refused
         label: "{{ refused.error }}"

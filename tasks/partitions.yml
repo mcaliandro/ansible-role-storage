@@ -1,76 +1,28 @@
 ---
 
-- name: "Partitions: assert mandatory field 'number'"
-  ansible.builtin.assert:
-    that:
-      - part.number is defined
-      - part.number is integer
-      - part.number >= 1
-      - part.number <= __storage_max_number
-    fail_msg: |
-      Error: 'number' is not defined or is not an integer between 1 and {{ __storage_max_number }} (partition table '{{ __storage_part_table_type }}').
-    quiet: true
-  vars:
-    __storage_max_number: "{{ __storage_max_partition_number[__storage_part_table_type] }}"
-
-- name: "Partitions: assert optional fields 'start' and 'end'"
-  ansible.builtin.assert:
-    that:
-      - __storage_part_start is regex(__storage_percent_regex)
-      - __storage_part_end is regex(__storage_percent_regex)
-      - __storage_part_end[:-1] | float <= 100
-      - __storage_part_start[:-1] | float < __storage_part_end[:-1] | float
-    fail_msg: |
-      Error: 'start' and 'end' of partition {{ part.number }} must be percentages of the disk
-      between 0% and 100% (for example '25%'), with 'start' lower than 'end'.
-    quiet: true
-  vars:
-    __storage_percent_regex: '^\d+(\.\d+)?%$'
-
-- name: "Partitions: assert optional field 'fs_type'"
-  ansible.builtin.assert:
-    that: part.fs_type in __storage_supported_filesystem_types
-    fail_msg: |
-      Error: 'fs_type' of partition {{ part.number }} is not a supported filesystem type.
-      Supported values are: {{ __storage_supported_filesystem_types | join(', ') }}. Leave it out for a partition without a filesystem.
-    quiet: true
-  when: part.fs_type is defined
-
-- name: "Partitions: assert fields that need a filesystem"
-  ansible.builtin.assert:
-    that:
-      - part.label is not defined
-      - part.mount_point is not defined
-    fail_msg: |
-      Error: 'label' and 'mount_point' need 'fs_type': partition {{ part.number }} has no filesystem.
-    quiet: true
-  when: part.fs_type is not defined
-
-- name: "Partitions: assert optional field 'label'"
-  ansible.builtin.assert:
-    that: part.label is regex(__storage_match_regex)
-    fail_msg: |
-      Error: 'label' of partition {{ part.number }} does not match the regex '{{ __storage_match_regex }}'.
-    quiet: true
-  vars:
-    __storage_match_regex: "^[a-zA-Z0-9-]+$"
-  when: part.label is defined
-
-- name: "Partitions: create new partition"
+- name: "Partitions: create the partitions"
   community.general.parted:
     device: "{{ __storage_device }}"
     label: "{{ __storage_part_table_type }}"
     number: "{{ part.number }}"
-    part_start: "{{ __storage_part_start }}"
-    part_end: "{{ __storage_part_end }}"
+    part_start: "{{ part.start | default(0) }}%"
+    part_end: "{{ part.end | default(100) }}%"
     state: present
+  loop: "{{ disk.partitions }}"
+  loop_control:
+    label: "{{ __storage_device }}{{ part.number }}"
+    loop_var: part
 
-- name: "Partitions: create filesystem on partition"
+- name: "Partitions: make the filesystems"
   community.general.filesystem:
     dev: "{{ __storage_device }}{{ part.number }}"
-    label: "{{ part.label | default(omit) }}"
     fstype: "{{ part.fs_type }}"
     opts: "{{ part.fs_opts | default(omit) }}"
+    label: "{{ part.label | default(omit) }}"
+  loop: "{{ disk.partitions }}"
+  loop_control:
+    label: "{{ __storage_device }}{{ part.number }}"
+    loop_var: part
   when: part.fs_type is defined
 
 - name: "Partitions: mount using fstab"
@@ -80,4 +32,8 @@
     fstype: "{{ part.fs_type }}"
     opts: "{{ part.mount_opts | default('defaults') }}"
     state: mounted
+  loop: "{{ disk.partitions }}"
+  loop_control:
+    label: "{{ __storage_device }}{{ part.number }}"
+    loop_var: part
   when: part.mount_point is defined

@@ -1,17 +1,22 @@
 ---
 
+- name: Include the check tasks
+  ansible.builtin.include_tasks: check.yml
+  vars:
+    __storage_partitions: "{{ storage_disks | subelements('partitions') | map('combine') | list }}"
+
 - name: "Packages: install the required packages"
   ansible.builtin.package:
     name: "{{ __storage_required_packages }}"
     state: present
   when: storage_disks | length > 0
 
-- name: Include the disk tasks
-  ansible.builtin.include_tasks: disks.yml
+- name: Include the partition tasks
+  ansible.builtin.include_tasks: partitions.yml
   loop: "{{ storage_disks }}"
   loop_control:
     label: "{{ disk.device }}"
     loop_var: disk
   vars:
+    __storage_device: "{{ disk.device }}"
     __storage_part_table_type: "{{ disk.part_table_type | default('gpt') }}"
-  when: storage_disks | length > 0

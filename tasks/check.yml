@@ -1,0 +1,117 @@
+---
+
+- name: "Disks: check the device path"
+  ansible.builtin.assert:
+    that: disk.device is regex('^/dev/[hsv]d[a-z]$')
+    fail_msg: "Error: the device '{{ disk.device }}' must be '/dev/' followed by 'hd', 'sd' or 'vd' and one letter, for example '/dev/sdb'."
+  loop: "{{ storage_disks }}"
+  loop_control:
+    label: "{{ disk.device }}"
+    loop_var: disk
+
+- name: "Disks: check that each device is listed once"
+  ansible.builtin.assert:
+    that: storage_disks | selectattr('device', 'eq', disk.device) | length == 1
+    fail_msg: "Error: the device '{{ disk.device }}' is listed more than once in 'storage_disks'."
+  loop: "{{ storage_disks }}"
+  loop_control:
+    label: "{{ disk.device }}"
+    loop_var: disk
+
+- name: "Disks: check that each disk has a list of partitions"
+  ansible.builtin.assert:
+    that:
+      - disk.partitions is sequence
+      - disk.partitions is not string
+      - disk.partitions is not mapping
+      - disk.partitions | length > 0
+    fail_msg: "Error: 'partitions' of the device '{{ disk.device }}' must be a list with at least one partition."
+  loop: "{{ storage_disks }}"
+  loop_control:
+    label: "{{ disk.device }}"
+    loop_var: disk
+
+- name: "Disks: read the devices"
+  ansible.builtin.stat:
+    path: "{{ disk.device }}"
+  loop: "{{ storage_disks }}"
+  loop_control:
+    label: "{{ disk.device }}"
+    loop_var: disk
+  register: __storage_device_stat
+
+- name: "Disks: check that each device is attached to the host"
+  ansible.builtin.assert:
+    that: device_stat.stat.exists
+    fail_msg: "Error: the device '{{ device_stat.disk.device }}' is not attached to the host."
+  loop: "{{ __storage_device_stat.results }}"
+  loop_control:
+    label: "{{ device_stat.disk.device }}"
+    loop_var: device_stat
+
+- name: "Partitions: check that each number is used once per disk"
+  ansible.builtin.assert:
+    that: __storage_numbers | unique | length == __storage_numbers | length
+    fail_msg: "Error: partition numbers on {{ disk.device }} must be unique."
+  vars:
+    __storage_numbers: "{{ disk.partitions | map(attribute='number') | list }}"
+  loop: "{{ storage_disks }}"
+  loop_control:
+    label: "{{ disk.device }}"
+    loop_var: disk
+
+- name: "Partitions: check the number"
+  ansible.builtin.assert:
+    that:
+      - part.number is integer
+      - part.number >= 1
+      - part.number <= __storage_max_number
+    fail_msg: >-
+      Error: the number of partition {{ part.number }} on {{ part.device }} must be an integer
+      between 1 and {{ __storage_max_number }} (partition table '{{ __storage_table_type }}').
+  vars:
+    __storage_table_type: "{{ part.part_table_type | default('gpt') }}"
+    __storage_max_number: "{{ __storage_max_partition_number[__storage_table_type] }}"
+  loop: "{{ __storage_partitions }}"
+  loop_control:
+    label: "{{ part.device }}{{ part.number }}"
+    loop_var: part
+
+- name: "Partitions: check the start and the end"
+  ansible.builtin.assert:
+    that:
+      - __storage_start is integer
+      - __storage_end is integer
+      - __storage_start >= 0
+      - __storage_end <= 100
+      - __storage_start < __storage_end
+    fail_msg: >-
+      Error: 'start' and 'end' of partition {{ part.number }} on {{ part.device }} must be integers
+      from 0 to 100 (percent of the disk), with 'start' lower than 'end'.
+  vars:
+    __storage_start: "{{ part.start | default(0) }}"
+    __storage_end: "{{ part.end | default(100) }}"
+  loop: "{{ __storage_partitions }}"
+  loop_control:
+    label: "{{ part.device }}{{ part.number }}"
+    loop_var: part
+
+- name: "Partitions: check the label"
+  ansible.builtin.assert:
+    that: part.label is regex('^[a-zA-Z0-9-]+$')
+    fail_msg: "Error: the label of partition {{ part.number }} on {{ part.device }} may contain only letters, digits and '-'."
+  loop: "{{ __storage_partitions }}"
+  loop_control:
+    label: "{{ part.device }}{{ part.number }}"
+    loop_var: part
+  when: part.label is defined
+
+- name: "Partitions: check that each mount point is used once"
+  ansible.builtin.assert:
+    that: __storage_partitions | selectattr('mount_point', 'defined') | selectattr('mount_point', 'eq', part.mount_point) | length == 1
+    fail_msg: "Error: the mount point '{{ part.mount_point }}' is used by more than one partition."
+  loop: "{{ __storage_partitions }}"
+  loop_control:
+    label: "{{ part.device }}{{ part.number }}"
+    loop_var: part
+  when: part.mount_point is defined

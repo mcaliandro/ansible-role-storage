@@ -24,6 +24,7 @@ Role Variables
 --------------
 
 The variables you can set are in `defaults/main.yml`, with their default values, and are described below.
+The role checks them before it changes the host: a wrong value or a misspelled field stops the run.
 
 ### Partitions, filesystems and mounts
 Use the list `storage_disks` to describe, for each disk attached to the host, the partitions to create, the filesystems to make on them and where to mount them.
@@ -35,8 +36,8 @@ storage_disks:
     part_table_type: gpt
     partitions:
       - number: 1
-        start: 0%
-        end: 100%
+        start: 0
+        end: 100
         fs_type: ext4
         fs_opts: -b 2048
         label: data
@@ -51,8 +52,8 @@ Fields of each `storage_disks` entry:
 
 Fields of each `partitions` entry:
 - `number` (mandatory): the number of the partition;
-- `start` (optional): where the partition starts, as a percentage of the disk;
-- `end` (optional): where the partition ends, as a percentage of the disk;
+- `start` (optional): where the partition starts, in percent of the disk;
+- `end` (optional): where the partition ends, in percent of the disk;
 - `fs_type` (optional): the filesystem to make on the partition, `btrfs`, `ext2`, `ext4` or `vfat`; leave it out for a partition without a filesystem;
 - `fs_opts` (optional): options passed to `mkfs`;
 - `label` (optional, only with `fs_type`): the label of the filesystem;
@@ -63,7 +64,7 @@ Defaults and limits:
 - `device`: `/dev/` followed by `hd`, `sd` or `vd` and one letter, for example `/dev/vdb`;
 - `part_table_type`: default `gpt`;
 - `number`: an integer, unique on its disk, from 1 to 4 with `msdos` (no extended partitions) and from 1 to 128 with `gpt`;
-- `start` and `end`: percentages from `0%` to `100%`, decimals allowed, with `start` lower than `end`; defaults `0%` and `100%`;
+- `start` and `end`: integers from `0` to `100`, with `start` lower than `end`; defaults `0` and `100`;
 - `label`: letters, digits and `-`;
 - `mount_opts`: default `defaults`.
 
