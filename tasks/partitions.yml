@@ -56,10 +56,6 @@
     __storage_match_regex: "^[a-zA-Z0-9-]+$"
   when: part.label is defined
 
-- name: "Partitions: setup flags"
-  ansible.builtin.set_fact:
-    __storage_create_filesystem: "{{ part.fs_type is defined }}"
-
 - name: "Partitions: create new partition"
   community.general.parted:
     device: "{{ __storage_device }}"
@@ -75,7 +71,7 @@
     label: "{{ part.label | default(omit) }}"
     fstype: "{{ part.fs_type }}"
     opts: "{{ part.fs_opts | default(omit) }}"
-  when: __storage_create_filesystem
+  when: part.fs_type is defined
 
 - name: "Partitions: mount using fstab"
   ansible.posix.mount:
