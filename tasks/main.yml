@@ -4,7 +4,7 @@
   ansible.builtin.include_tasks: check.yml
   vars:
     __storage_partitions: >-
-      {{ storage_disks 
+      {{ storage_disks
       | subelements('partitions', skip_missing=true) | map('combine') | list
       | community.general.remove_keys(target=['partitions']) }}
 
