@@ -83,7 +83,7 @@
           - fstab_text is not search('^/dev/sd[bc][0-9]', multiline=True)
 
     # Each wrong input comes last, after a valid change on the other disk.
-    # Each disk keeps its real table type, except in the last case, which tests that check:
+    # Each disk keeps its real table type, except in the case that tests that check:
     # a wrong one would wipe the disk if a check failed to stop the run.
     - name: Check that wrong input is refused
       ansible.builtin.include_tasks: tasks/refused.yml
@@ -114,7 +114,7 @@
           error: "'/dev/sdb1' must be a whole disk named sd* or vd*"
         - disks: [*sdc_changed, { device: /dev/sdz, partitions: [{ number: 3 }] }]
           error: "'/dev/sdz' must be a whole disk named sd* or vd*"
-        - disks: [*sdc_changed, { device: /dev/sdb, partitions: [*sdb_p1, { number: 3, fs_type: ext4, mount_point: /mnt/share }] }]
+        - disks: [*sdc_changed, { device: /dev/sdb, partitions: [*sdb_p1, { number: 3, start: 50, fs_type: ext4, mount_point: /mnt/share }] }]
           error: "the mount point '/mnt/share' is used by more than one partition"
         - disks: [*sdc_changed, { device: /dev/sdb, partitions: [*sdb_p1, { number: one }] }]
           error: "argument 'number' is of type str"
@@ -122,6 +122,16 @@
           error: "missing required arguments: partitions found in storage_disks"
         - disks: [*sdb_changed, { device: /dev/sdc, partitions: [*sdc_p1] }]
           error: "'/dev/sdc' has a 'dos' partition table, but 'gpt' was requested"
+        - disks: [*sdc_changed, { device: /dev/sdb, partitions: [*sdb_p1, { number: 3, start: 60, end: 80 }, { number: 4, start: 70, end: 90 }] }]
+          error: "partition 3 on /dev/sdb (60% to 80%) overlaps partition 4 in 'storage_disks'"
+        - disks:
+            - *sdc_changed
+            - device: /dev/sdb
+              partitions:
+                - { <<: *sdb_p1, end: 33 }
+                - { number: 2, start: 33, end: 66, fs_type: btrfs, label: logs, mount_point: /mnt/logs }
+                - { number: 3, start: 66, end: 100, fs_type: ext4, label: backups, mount_point: /mnt/backups }
+          error: "new partition 3 on /dev/sdb (66% to 100%) overlaps partition 2 already on the disk"
       loop_control:
         loop_var: refused
         label: "{{ refused.error }}"

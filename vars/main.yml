@@ -2,3 +2,5 @@
 __storage_max_partition_number: { gpt: 128, msdos: 4 }
 
 __storage_lsblk_table_names: { gpt: gpt, msdos: dos }
+
+__storage_partition_defaults: { start: 0, end: 100 }

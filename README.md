@@ -71,7 +71,7 @@ Defaults and limits:
 - `device`: a whole disk whose kernel name is `sd` or `vd` followed by letters, for example `sdb` or `vdaa`; other devices (NVMe, partitions, `/dev/mapper`, …) are refused;
 - `part_table_type`: default `gpt`;
 - `number`: an integer, unique on its disk, from 1 to 4 with `msdos` (no extended partitions) and from 1 to 128 with `gpt`;
-- `start` and `end`: integers from `0` to `100`, with `start` lower than `end`; defaults `0` and `100`;
+- `start` and `end`: integers from `0` to `100`, with `start` lower than `end`, and no overlap with the other partitions of the disk; defaults `0` and `100`;
 - `label`: letters, digits and `-`;
 - `mount_opts`: default `defaults`.
 
@@ -94,6 +94,8 @@ storage_disks:
 **WARNING**: the role only partitions a disk that is empty or already has the requested `part_table_type`. It refuses a disk with another partition table or with a filesystem on the whole disk, because partitioning it would erase it. To reuse such a disk, wipe it by hand first (`wipefs -a <disk>`).
 
 **WARNING**: the role only adds, it never removes. Removing an entry from `storage_disks` leaves the partition, its data and its `fstab` line on the host. If that partition is later deleted, its disk detached or its filesystem made again, the stale `fstab` line stops the host at boot, in emergency mode. To get rid of a partition, unmount it and remove its `fstab` line first (by hand, or with `ansible.posix.mount` and `state: absent`), then delete it or detach the disk. Changing `mount_point` also leaves the old line in `fstab`: remove it the same way.
+
+**NOTE**: `start`, `end` and `label` apply only when a partition is created: the role never resizes a partition or relabels a filesystem, and it refuses a new partition that overlaps one already on the disk. To resize a partition, do it by hand, after a backup. To shrink an ext2/ext4 filesystem: unmount it, run `e2fsck -f`, shrink it with `resize2fs` to the new size, then shrink the partition. To grow one: grow the partition, then run `resize2fs` (ext2/ext4) or `btrfs filesystem resize max` (btrfs).
 
 **NOTE**: `mount_opts` defaults to `defaults`. For a disk that can be detached, `defaults,nofail` avoids the stop at boot when the disk is missing, but then a missing disk goes unnoticed, and services write into the empty mount point on the root filesystem.
 

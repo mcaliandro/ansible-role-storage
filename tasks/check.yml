@@ -105,17 +105,32 @@
 - name: "Partitions: check the start and the end"
   ansible.builtin.assert:
     that:
-      - __storage_start is integer
-      - __storage_end is integer
-      - __storage_start >= 0
-      - __storage_end <= 100
-      - __storage_start < __storage_end
+      - part.start is integer
+      - part.end is integer
+      - part.start >= 0
+      - part.end <= 100
+      - part.start < part.end
     fail_msg: >-
       Error: 'start' and 'end' of partition {{ part.number }} on {{ part.device }} must be integers
       from 0 to 100 (percent of the disk), with 'start' lower than 'end'.
+  loop: "{{ __storage_partitions }}"
+  loop_control:
+    label: "{{ part.device }}{{ part.number }}"
+    loop_var: part
+
+- name: "Partitions: check that the partitions of a disk don't overlap"
+  ansible.builtin.assert:
+    that: __storage_overlapping | length == 0
+    fail_msg: >-
+      Error: partition {{ part.number }} on {{ part.device }} ({{ part.start }}% to {{ part.end }}%)
+      overlaps partition {{ __storage_overlapping | map(attribute='number') | join(', ') }} in 'storage_disks'.
   vars:
-    __storage_start: "{{ part.start | default(0) }}"
-    __storage_end: "{{ part.end | default(100) }}"
+    __storage_overlapping: >-
+      {{ __storage_partitions
+      | selectattr('device', 'eq', part.device)
+      | rejectattr('number', 'eq', part.number)
+      | selectattr('end', 'gt', part.start)
+      | selectattr('start', 'lt', part.end) | list }}
   loop: "{{ __storage_partitions }}"
   loop_control:
     label: "{{ part.device }}{{ part.number }}"
@@ -140,3 +155,32 @@
     label: "{{ part.device }}{{ part.number }}"
     loop_var: part
   when: part.mount_point is defined
+
+- name: "Disks: read the partitions already on each disk"
+  community.general.parted:
+    device: "{{ device }}"
+    unit: "%"
+    state: info
+  loop: "{{ storage_disks | map(attribute='device') }}"
+  loop_control:
+    loop_var: device
+  register: __storage_disk_layouts
+
+- name: "Partitions: check that each new partition doesn't overlap an existing one"
+  ansible.builtin.assert:
+    that: __storage_overlapping | length == 0
+    fail_msg: >-
+      Error: new partition {{ part.number }} on {{ part.device }} ({{ part.start }}% to {{ part.end }}%)
+      overlaps partition {{ __storage_overlapping | map(attribute='num') | join(', ') }} already on the disk.
+      The role never resizes partitions: resize them by hand first (see the README).
+  vars:
+    __storage_layout: "{{ __storage_disk_layouts.results | selectattr('device', 'eq', part.device) | first }}"
+    __storage_overlapping: >-
+      {{ __storage_layout.partitions
+      | selectattr('end', 'gt', part.start)
+      | selectattr('begin', 'lt', part.end) | list }}
+  loop: "{{ __storage_partitions }}"
+  loop_control:
+    label: "{{ part.device }}{{ part.number }}"
+    loop_var: part
+  when: part.number not in __storage_layout.partitions | map(attribute='num')
