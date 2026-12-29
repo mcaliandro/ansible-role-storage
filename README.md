@@ -23,7 +23,7 @@ To install them:
 ansible-galaxy collection install -r requirements.yml
 ```
 
-Packages on the host: the role checks that `parted` and `e2fsprogs` are installed (it fails otherwise), and warns when `btrfs-progs` or `dosfstools` are missing (needed for `btrfs` and `vfat`). It doesn't install them: install them before running this role, for example with the variable `linux_packages` of the role `mcaliandro.linux`.
+Packages on the host: none. The role installs `parted`, `e2fsprogs`, `btrfs-progs` and `dosfstools`.
 
 
 Role Variables

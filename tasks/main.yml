@@ -1,12 +1,9 @@
 ---
 
-- name: Get info about installed packages
-  ansible.builtin.package_facts:
-    manager: auto
-  when: storage_disks | length > 0
-
-- name: Include assert tasks
-  ansible.builtin.include_tasks: assert.yml
+- name: "Packages: install the required packages"
+  ansible.builtin.package:
+    name: "{{ __storage_required_packages }}"
+    state: present
   when: storage_disks | length > 0
 
 - name: Include tasks to configure disks and partitions
