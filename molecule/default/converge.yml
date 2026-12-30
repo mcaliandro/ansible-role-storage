@@ -5,6 +5,7 @@
   gather_facts: true
 
   # Assumes the extra disks are /dev/sdb and /dev/sdc; the first is given by its by-id link.
+  # /dev/sdd holds a filesystem on the whole disk (prepare.yml) and is used only by verify.yml.
   pre_tasks:
     - name: Find a by-id link to /dev/sdb
       ansible.builtin.command:
@@ -18,7 +19,8 @@
       - device: "{{ sdb_links.stdout_lines | sort | first }}"
         part_table_type: gpt
         partitions:
-          - number: 1
+          - &sdb_p1
+            number: 1
             start: 0
             end: 50
             fs_type: ext4
@@ -46,5 +48,17 @@
             start: 50
             end: 100
 
-  roles:
-    - role: mcaliandro.storage
+  # The second run adds /dev/sdb2 right where the existing /dev/sdb1 ends: it must not count as an overlap.
+  tasks:
+    - name: Apply the role with the first partition of /dev/sdb only
+      ansible.builtin.include_role:
+        name: mcaliandro.storage
+      vars:
+        storage_disks:
+          - device: "{{ sdb_links.stdout_lines | sort | first }}"
+            part_table_type: gpt
+            partitions: [*sdb_p1]
+
+    - name: Apply the role with every partition
+      ansible.builtin.include_role:
+        name: mcaliandro.storage
