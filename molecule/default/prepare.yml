@@ -41,3 +41,9 @@
         name: [parted, e2fsprogs, btrfs-progs, dosfstools]
         update_cache: true
       become: true
+
+    - name: Make a filesystem on the whole third disk
+      community.general.filesystem:
+        dev: /dev/sdd
+        fstype: ext4
+      become: true

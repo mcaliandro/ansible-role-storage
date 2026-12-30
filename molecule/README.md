@@ -25,14 +25,14 @@ Test machines, one per supported release (Debian 12, Debian 13, Ubuntu 24.04, Ub
 - Python 3 (any cloud image has it);
 - **cloud-init** installed: `prepare.yml` waits for `cloud-init status --wait` before testing;
 - network access to the distribution's package mirror (`prepare.yml` refreshes the package cache and installs `parted`, `e2fsprogs`, `btrfs-progs`, `dosfstools`, which the role needs);
-- **two extra empty disks, 1 GiB each**, seen by the guest as `/dev/sdb` and `/dev/sdc` (root disk on `/dev/sda`); `/dev/sdb` needs a link in `/dev/disk/by-id/`, which `converge.yml` looks up and uses.
+- **three extra empty disks, 1 GiB each**, seen by the guest as `/dev/sdb`, `/dev/sdc` and `/dev/sdd` (root disk on `/dev/sda`); `/dev/sdb` needs a link in `/dev/disk/by-id/`, which `converge.yml` looks up and uses; `prepare.yml` makes a filesystem on the whole of `/dev/sdd`, which the role must refuse.
 
 
 ## Scenarios
 
 | Scenario | Tests | Extra hardware |
 |---|---|---|
-| `default` | disks, partitions (GPT and msdos), filesystems (ext4, btrfs, vfat) and a partition without one, fstab mounts, refused input (`storage_disks`) | two empty disks, 1 GiB each (`/dev/sdb`, `/dev/sdc`) |
+| `default` | disks, partitions (GPT and msdos), filesystems (ext4, btrfs, vfat) and a partition without one, fstab mounts, refused input (`storage_disks`) | three empty disks, 1 GiB each (`/dev/sdb`, `/dev/sdc`, `/dev/sdd`) |
 
 It runs on all four supported releases.
 
@@ -80,7 +80,7 @@ The steps (`test_sequence` in `molecule.yml`):
 | `dependency` | installs the collections in `requirements.yml` |
 | `destroy` | **destroys nothing**: there is no `destroy.yml`, so it only resets Molecule's own state |
 | `syntax` | syntax check of `converge.yml` |
-| `prepare` | waits for SSH and cloud-init, refuses used machines, marks them as used, installs the packages the role needs |
+| `prepare` | waits for SSH and cloud-init, refuses used machines, marks them as used, installs the packages the role needs, makes a filesystem on the whole of `/dev/sdd` |
 | `converge` | applies the role with the scenario's variables |
 | `idempotence` | applies the role again: it must report **zero changed** tasks |
 | `verify` | checks the result with plain Ansible asserts (`lsblk`, mounts, fstab) |

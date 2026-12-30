@@ -27,7 +27,7 @@
 
     - name: Read block devices
       ansible.builtin.command: >-
-        lsblk --json --output NAME,PTTYPE,FSTYPE,LABEL,MOUNTPOINT,UUID /dev/sdb /dev/sdc
+        lsblk --json --output NAME,PTTYPE,FSTYPE,LABEL,MOUNTPOINT,UUID /dev/sdb /dev/sdc /dev/sdd
       changed_when: false
       register: lsblk_cmd
 
@@ -141,13 +141,15 @@
           error: "new partition 3 on /dev/sdb (66% to 100%) overlaps partition 2 already on the disk"
         - disks: [*sdb_changed, { device: /dev/sdc, part_table_type: msdos, partitions: [{ <<: *sdc_p1, label: sharesharesh }] }]
           error: "with at most 11 characters for vfat"
+        - disks: [*sdc_changed, { device: /dev/sdd, partitions: [{ number: 1 }] }]
+          error: "'/dev/sdd' holds a 'ext4' filesystem on the whole disk"
       loop_control:
         loop_var: refused
         label: "{{ refused.error }}"
 
     - name: Read block devices after the refused input
       ansible.builtin.command: >-
-        lsblk --json --output NAME,PTTYPE,FSTYPE,LABEL,MOUNTPOINT,UUID /dev/sdb /dev/sdc
+        lsblk --json --output NAME,PTTYPE,FSTYPE,LABEL,MOUNTPOINT,UUID /dev/sdb /dev/sdc /dev/sdd
       changed_when: false
       register: lsblk_after
 
